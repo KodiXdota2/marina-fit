@@ -1,0 +1,103 @@
+<!doctype html>
+<html lang="uk">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="robots" content="noindex, nofollow">
+  <title>Адмін-панель — Марина Гордєєва</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,600;0,700;1,500&family=Manrope:wght@400;500;600;800&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="admin.css">
+</head>
+<body>
+
+  <!-- Екран входу -->
+  <main class="login" id="screen-login" hidden>
+    <div class="login__card">
+      <span class="logo__mark">М</span>
+      <h1>Адмін-панель</h1>
+      <p>Редагування тарифів, фото й текстів сайту.</p>
+      <button type="button" class="btn btn--google" id="btn-login">
+        <svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><path fill="#4285F4" d="M23 12.3c0-.8-.1-1.6-.2-2.3H12v4.4h6.2a5.3 5.3 0 0 1-2.3 3.5v2.9h3.7c2.2-2 3.4-5 3.4-8.5z"/><path fill="#34A853" d="M12 24c3.1 0 5.7-1 7.6-2.8l-3.7-2.9c-1 .7-2.3 1.1-3.9 1.1-3 0-5.5-2-6.4-4.7H1.8v3A12 12 0 0 0 12 24z"/><path fill="#FBBC05" d="M5.6 14.7a7.2 7.2 0 0 1 0-4.6v-3H1.8a12 12 0 0 0 0 10.8z"/><path fill="#EA4335" d="M12 4.8c1.7 0 3.2.6 4.4 1.7l3.3-3.3A12 12 0 0 0 1.8 7.1l3.8 3c.9-2.8 3.4-5.3 6.4-5.3z"/></svg>
+        Увійти через Google
+      </button>
+      <p class="login__msg" id="login-msg" role="status"></p>
+      <a class="link" href="index.html">← На сайт</a>
+    </div>
+  </main>
+
+  <!-- Панель -->
+  <div class="app" id="screen-app" hidden>
+    <header class="bar">
+      <div class="bar__row">
+        <span class="logo__mark logo__mark--s">М</span>
+        <b class="bar__title">Адмін-панель</b>
+        <span class="bar__user" id="user-email"></span>
+        <a class="btn btn--ghost" href="index.html" target="_blank" rel="noopener">Відкрити сайт</a>
+        <button type="button" class="btn btn--ghost" id="btn-logout">Вийти</button>
+      </div>
+      <nav class="tabs" role="tablist" aria-label="Розділи">
+        <button type="button" role="tab" data-tab="plans" aria-selected="true">Тарифи і ціни</button>
+        <button type="button" role="tab" data-tab="photos" aria-selected="false">Фото</button>
+        <button type="button" role="tab" data-tab="contacts" aria-selected="false">Контакти</button>
+        <button type="button" role="tab" data-tab="texts" aria-selected="false">Тексти</button>
+      </nav>
+    </header>
+
+    <p class="banner" id="banner" hidden></p>
+
+    <main class="wrap">
+
+      <section class="panel" id="tab-plans">
+        <h2>Тарифи і ціни</h2>
+        <p class="hint">Змініть ціну, назву або вимкніть тариф: вимкнений зникне з сайту й конструктора.</p>
+        <div id="plans-list" class="stack"></div>
+        <div class="actions"><button type="button" class="btn btn--primary" data-save="plans">Зберегти тарифи</button><span class="status" data-status="plans" role="status"></span></div>
+      </section>
+
+      <section class="panel" id="tab-photos" hidden>
+        <h2>Фото</h2>
+        <p class="hint">Натисніть «Замінити» й оберіть фото. Воно стиснеться автоматично. Найкраще працюють вертикальні фото з гарним світлом.</p>
+        <div id="slots" class="slots"></div>
+        <h3>Галерея</h3>
+        <div id="gallery" class="gallery-admin"></div>
+        <div class="actions">
+          <label class="btn btn--soft file">Додати фото в галерею<input type="file" id="gallery-add" accept="image/*" multiple hidden></label>
+          <button type="button" class="btn btn--primary" data-save="photos">Зберегти фото</button>
+          <span class="status" data-status="photos" role="status"></span>
+        </div>
+      </section>
+
+      <section class="panel" id="tab-contacts" hidden>
+        <h2>Контакти</h2>
+        <div class="form">
+          <label>Телефон (для кнопки «Подзвонити»)<input id="c-phone" placeholder="+380993891922" autocomplete="off"></label>
+          <label>Телефон, як він відображається<input id="c-phoneText" placeholder="+380 99 389 1922" autocomplete="off"></label>
+          <label>Telegram (без @)<input id="c-telegram" placeholder="Marina_JM" autocomplete="off"></label>
+          <label>Instagram (без @)<input id="c-instagram" placeholder="marinagordeeva_fit" autocomplete="off"></label>
+        </div>
+        <div class="actions"><button type="button" class="btn btn--primary" data-save="contacts">Зберегти контакти</button><span class="status" data-status="contacts" role="status"></span></div>
+      </section>
+
+      <section class="panel" id="tab-texts" hidden>
+        <h2>Тексти</h2>
+        <h3>«Це для тебе, якщо…»</h3>
+        <p class="hint">Один пункт на рядок.</p>
+        <textarea id="t-foryou" rows="7"></textarea>
+        <h3>Питання та відповіді</h3>
+        <div id="faq-list" class="stack"></div>
+        <div class="actions">
+          <button type="button" class="btn btn--soft" id="faq-add">+ Додати питання</button>
+          <button type="button" class="btn btn--primary" data-save="texts">Зберегти тексти</button>
+          <span class="status" data-status="texts" role="status"></span>
+        </div>
+      </section>
+
+    </main>
+  </div>
+
+  <script src="config.js"></script>
+  <script src="admin.js"></script>
+</body>
+</html>

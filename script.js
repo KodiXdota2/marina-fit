@@ -11,6 +11,119 @@
   function $$(s, r) { return Array.prototype.slice.call((r || document).querySelectorAll(s)); }
   var reduce = window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches;
 
+  var CFG = window.SITE_CONFIG || {};
+
+  /* ---------- дані з бази (Supabase), якщо підключено ---------- */
+  function fetchContent() {
+    if (!CFG.supabaseUrl || !CFG.anonKey || !window.fetch) return Promise.resolve(null);
+    var ctrl = window.AbortController ? new AbortController() : null;
+    var timer = setTimeout(function () { if (ctrl) ctrl.abort(); }, 3000);
+    return fetch(CFG.supabaseUrl + '/rest/v1/site_content?select=key,value', {
+      headers: CFG.anonKey.indexOf('eyJ') === 0 ? { apikey: CFG.anonKey, Authorization: 'Bearer ' + CFG.anonKey } : { apikey: CFG.anonKey },
+      signal: ctrl ? ctrl.signal : undefined
+    }).then(function (r) { return r.ok ? r.json() : null; }).then(function (rows) {
+      clearTimeout(timer);
+      if (!rows) return null;
+      var o = {};
+      rows.forEach(function (r) { o[r.key] = r.value; });
+      return o;
+    }).catch(function () { return null; });
+  }
+
+  function safeImg(u) {
+    if (typeof u !== 'string') return null;
+    if (CFG.supabaseUrl && u.indexOf(CFG.supabaseUrl + '/storage/v1/object/public/') === 0) return u;
+    if (/^img\/[\w.\-]+$/.test(u)) return u;
+    return null;
+  }
+
+  function applyContent(c) {
+    if (!c) return;
+    /* тарифи */
+    if (Array.isArray(c.plans)) {
+      c.plans.forEach(function (p) {
+        var el = document.querySelector('.plan[data-format="' + p.format + '"][data-type="' + p.type + '"]');
+        if (!el) return;
+        if (p.active === false) { el.parentNode.removeChild(el); return; }
+        var price = parseInt(p.price, 10);
+        if (!(price > 0)) return;
+        var period = p.period === 'міс' ? 'міс' : '';
+        el.setAttribute('data-price', String(price));
+        el.setAttribute('data-period', period);
+        $('.plan__price b', el).textContent = String(price);
+        $('.plan__price span', el).textContent = period ? 'грн / ' + period : 'грн';
+        if (typeof p.title === 'string' && p.title.trim()) $('h4', el).textContent = p.title.trim().slice(0, 60);
+        var note = typeof p.note === 'string' ? p.note.trim().slice(0, 40) : '';
+        el.setAttribute('data-note', note);
+        $('.plan__kicker', el).textContent = (p.type === 'group' ? 'У групі' : 'Індивідуально') + (note ? ' · ' + note : '');
+      });
+    }
+    /* контакти */
+    var k = c.contacts;
+    if (k) {
+      var phone = /^\+?\d{9,15}$/.test(k.phone || '') ? k.phone : null;
+      var tg = /^[A-Za-z0-9_]{4,32}$/.test(k.telegram || '') ? k.telegram : null;
+      var ig = /^[A-Za-z0-9._]{1,30}$/.test(k.instagram || '') ? k.instagram : null;
+      if (tg) TG = 'https://t.me/' + tg;
+      $$('a[href^="tel:"]').forEach(function (a) { if (phone) a.setAttribute('href', 'tel:' + phone); });
+      $$('a[href^="https://t.me/"]').forEach(function (a) {
+        if (tg) a.setAttribute('href', a.getAttribute('href').replace('https://t.me/Marina_JM', TG));
+      });
+      $$('a[href^="https://www.instagram.com/"]').forEach(function (a) { if (ig) a.setAttribute('href', 'https://www.instagram.com/' + ig); });
+      $$('.call').forEach(function (a) {
+        var n = $('.call__num', a), h = a.getAttribute('href') || '';
+        if (!n) return;
+        if (h.indexOf('tel:') === 0 && phone) n.textContent = (typeof k.phoneText === 'string' && k.phoneText.trim()) ? k.phoneText.trim().slice(0, 24) : phone;
+        if (h.indexOf('https://t.me/') === 0 && tg) n.textContent = '@' + tg;
+        if (h.indexOf('instagram.com') > -1 && ig) n.textContent = ig;
+      });
+    }
+    /* фото */
+    if (c.photos) {
+      $$('img[data-slot]').forEach(function (img) {
+        var u = safeImg(c.photos[img.getAttribute('data-slot')]);
+        if (u) img.src = u;
+      });
+      if (Array.isArray(c.photos.gallery)) {
+        var urls = c.photos.gallery.map(safeImg).filter(Boolean);
+        var strip = $('.gallery');
+        if (strip && urls.length) {
+          strip.innerHTML = '';
+          urls.forEach(function (u) {
+            var f = document.createElement('figure'); f.className = 'tile';
+            var i = document.createElement('img'); i.src = u; i.alt = 'Фото Марини'; i.loading = 'lazy';
+            f.appendChild(i); strip.appendChild(f);
+          });
+        }
+      }
+    }
+    /* списки */
+    if (Array.isArray(c.forYou) && c.forYou.length) {
+      var ol = $('.steps');
+      ol.innerHTML = '';
+      c.forYou.slice(0, 12).forEach(function (t, i) {
+        if (typeof t !== 'string' || !t.trim()) return;
+        var li = document.createElement('li'); li.className = 'reveal'; li.style.setProperty('--i', i);
+        var n = document.createElement('span'); n.className = 'num'; n.textContent = (i < 9 ? '0' : '') + (i + 1);
+        var p = document.createElement('p'); p.textContent = t.trim().slice(0, 140);
+        li.appendChild(n); li.appendChild(p); ol.appendChild(li);
+      });
+    }
+    if (Array.isArray(c.faq) && c.faq.length) {
+      var box = $('.faq');
+      box.innerHTML = '';
+      c.faq.slice(0, 20).forEach(function (it, i) {
+        if (!it || !String(it.q || '').trim() || !String(it.a || '').trim()) return;
+        var d = document.createElement('details'); d.className = 'qa'; if (i === 0) d.open = true;
+        var sm = document.createElement('summary'); sm.textContent = String(it.q).trim().slice(0, 140);
+        var p = document.createElement('p'); p.textContent = String(it.a).trim().slice(0, 600);
+        d.appendChild(sm); d.appendChild(p); box.appendChild(d);
+      });
+    }
+  }
+  window.MarinaSite = { applyContent: applyContent };
+
+  function main() {
   /* ---------- шапка ---------- */
   var top = $('#top');
   function onScroll() { top.classList.toggle('is-stuck', window.scrollY > 24); }
@@ -85,7 +198,7 @@
   }
 
   /* ---------- конструктор ---------- */
-  var state = { format: '', type: '', extra: false };
+  var state = { format: '', type: '' };
   var check = $('#check');
   var buy = $('#buy');
   var copyBtn = $('[data-copy]', check);
@@ -121,8 +234,7 @@
   }
 
   function orderText() {
-    return 'Вітаю! Хочу ' + NAMES.format[state.format] + ', ' + NAMES.type[state.type] + ' супровід, ' + priceText(state.format, state.type) +
-      (state.extra ? '. Також цікавить харчування (окрема послуга, 1000 грн)' : '');
+    return 'Вітаю! Хочу ' + NAMES.format[state.format] + ', ' + NAMES.type[state.type] + ' супровід, ' + priceText(state.format, state.type);
   }
 
   function render() {
@@ -130,10 +242,13 @@
       var grp = o.parentNode.getAttribute('data-choose');
       o.setAttribute('aria-pressed', state[grp] === o.getAttribute('data-value') ? 'true' : 'false');
     });
-    $('#opt-extra').setAttribute('aria-pressed', state.extra ? 'true' : 'false');
     $$('[data-price-for]').forEach(function (el) {
       var t = el.getAttribute('data-price-for');
-      el.textContent = state.format ? priceText(state.format, t) : (t === 'individual' ? 'від 4800 грн' : 'від 1000 грн');
+      var min = null;
+      Object.keys(PRICES).forEach(function (f) { if (PRICES[f][t] && (min === null || PRICES[f][t].price < min)) min = PRICES[f][t].price; });
+      el.textContent = state.format ? priceText(state.format, t) : (min !== null ? 'від ' + min + ' грн' : '');
+      var btn = el.closest('.opt');
+      if (btn) btn.disabled = !!(state.format && !(PRICES[state.format] && PRICES[state.format][t]));
     });
 
     var lines = {
@@ -148,9 +263,7 @@
       li.hidden = !lines[k];
       if (lines[k]) $('b', li).textContent = lines[k];
     });
-    $('[data-line="food"]', check).hidden = !(state.format && state.type) || state.extra;
-    $('[data-line="extra"]', check).hidden = !(state.format && state.type && state.extra);
-    $('[data-extra-note]', check).hidden = !(state.format && state.type && state.extra);
+    $('[data-line="food"]', check).hidden = !(state.format && state.type);
 
     var ready = !!(state.format && state.type);
     if (ready) {
@@ -181,8 +294,6 @@
       render();
     });
   });
-  $('#opt-extra').addEventListener('click', function () { state.extra = !state.extra; render(); syncForm(); });
-  $$('[data-addon-pick]').forEach(function (a) { a.addEventListener('click', function () { state.extra = true; render(); syncForm(); }); });
   $$('[data-pick]').forEach(function (a) {
     a.addEventListener('click', function (e) {
       var plan = a.closest('.plan');
@@ -232,7 +343,6 @@
     lines.push('Формат: ' + (f ? NAMES.format[f] : 'ще не обрала'));
     lines.push('Супровід: ' + (t ? NAMES.type[t] : 'ще не обрала'));
     if (f && t) lines.push('Ціна: ' + priceText(f, t));
-    if ($('#f-extra').checked) lines.push('Додатково: цікавить харчування (окрема послуга, 1000 грн)');
     if (fGoal.value.trim()) lines.push('Ціль: ' + fGoal.value.trim());
     if (fHealth.value.trim()) lines.push('Травми та обмеження: ' + fHealth.value.trim());
     if (fComment.value.trim()) lines.push('Коментар: ' + fComment.value.trim());
@@ -245,7 +355,6 @@
     }
     if (state.format) set('format', state.format);
     if (state.type) set('type', state.type);
-    $('#f-extra').checked = state.extra;
     updateSend();
   }
   function updateSend() { send.href = TG + '?text=' + encodeURIComponent(formText()); }
@@ -301,4 +410,7 @@
   });
 
   render();
+  }
+
+  fetchContent().then(function (c) { applyContent(c); main(); });
 })();
